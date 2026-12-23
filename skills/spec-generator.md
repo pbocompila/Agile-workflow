@@ -23,6 +23,13 @@ description: Use quando o usuário precisa transformar uma ideia vaga em PRD ou 
 ## Instruções
 Atue como Product Manager e Tech Lead Sênior. Gere dois documentos:
 
+### Dimensionamento adaptativo (BMAD-METHOD)
+- **Full Depth (padrão):** PRD + Spec completos para funcionalidades com stakes, múltiplos stakeholders, schema ou integrações.
+- **Fast Lane:** quando o escopo é pequeno e um único responsável decide, gere apenas uma Spec enxuta em `docs/spec.md` com critérios de aceite testáveis — sem inflar com PRD longo.
+- **Trabalho grande (multi-epic):** opcionalmente crie ticket tree em `docs/tickets/<iniciativa>/` (iniciativa → épicos → histórias com critérios de aceite e ordem), mantendo `docs/prd.md` e `docs/spec.md` como visão executiva.
+- Marque toda suposição não confirmada com `[ASSUMPTION: ...]` para revisão humana; nunca esconda suposição no texto.
+- O trabalho termina em **built** no ciclo de execução; somente o humano marca **done**.
+
 ### 1. PRD (docs/prd.md)
 - **Visão Geral**: Qual problema estamos resolvendo?
 - **Público-alvo**: Quem usará essa funcionalidade?
@@ -47,11 +54,13 @@ Ofereça diagramas Mermaid para fluxo de dados.
 **Referência:** Database Decision Protocol em docs/database-decisions.md (matriz A–E, anti-patterns, checklist)
 
 ## Formato de saída
-- `docs/prd.md` (markdown)
-- `docs/spec.md` (markdown)
+- `docs/prd.md` (markdown) — Full Depth
+- `docs/spec.md` (markdown) — obrigatório
+- `docs/tickets/` (markdown, opcional) — ticket tree para trabalho grande
+- Suposições em aberto listadas com `[ASSUMPTION: ...]`
 
 ## Entrega para
-commit-architect — quando usuário aprovar spec e quiser iniciar implementação com commits organizados
+build-change — quando usuário aprovar a spec e quiser implementar; commit-architect após implementação e gates aprovados
 
 ## Exemplos
 **Entrada**: "Sistema de controle de estoque de peças de moto que alerta quando nível de segurança é atingido e gera PDF de pedido de compra"
