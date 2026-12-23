@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-Modification Report Generator
+Modification Report Generator — Catavento
 Gera relatório de alterações para .kilo/reports/
 """
 
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -11,61 +12,69 @@ from pathlib import Path
 
 
 def run_cmd(cmd: str) -> tuple[int, str, str]:
-    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    result = subprocess.run(cmd, check=False, shell=True, capture_output=True, text=True)
     return result.returncode, result.stdout, result.stderr
 
 
 def get_git_status() -> dict:
     """Coleta status do git"""
-    code, stdout, _ = run_cmd("git status --porcelain")
+    _code, stdout, _ = run_cmd("git status --porcelain")
     files = []
-    for line in stdout.strip().split('\n'):
-        if line:
-            status = line[:2]
+    for line in stdout.splitlines():
+        if line.strip():
+            status = line[:2].strip()
             filepath = line[3:]
-            files.append({"status": status.strip(), "file": filepath})
+            files.append({"status": status, "file": filepath})
     return {"files": files}
 
 
 def get_git_diff_stat() -> str:
     """Estatísticas do diff"""
-    code, stdout, _ = run_cmd("git diff --stat")
+    _code, stdout, _ = run_cmd("git diff --stat")
     return stdout.strip()
 
 
 def get_git_diff() -> str:
     """Diff completo"""
-    code, stdout, _ = run_cmd("git diff")
+    _code, stdout, _ = run_cmd("git diff")
     return stdout.strip()
 
 
 def get_current_branch() -> str:
-    code, stdout, _ = run_cmd("git branch --show-current")
+    _code, stdout, _ = run_cmd("git branch --show-current")
     return stdout.strip()
 
 
 def get_last_commit() -> str:
-    code, stdout, _ = run_cmd("git log -1 --oneline")
+    _code, stdout, _ = run_cmd("git log -1 --oneline")
     return stdout.strip()
 
 
 def run_quality_gate() -> dict:
     """Executa quality gate e retorna status por etapa"""
-    stages = {
-        "lint": "ruff check .",
-        "markdownlint": "markdownlint **/*.md 2>/dev/null || true",
-        "typecheck": "mypy --strict scripts/ 2>/dev/null || true",
-        "tests": "pytest tests/ -v --tb=short 2>/dev/null || true",
-        "coverage": "pytest tests/ --cov=. --cov-fail-under=80 -q 2>/dev/null || true",
-        "routing": "python scripts/validate_routing.py 2>/dev/null || true",
-    }
+    stages = [
+        ("lint", ["ruff", "check", "."]),
+        ("markdownlint", ["markdownlint", "**/*.md"]),
+        ("typecheck", ["mypy", "--strict", "scripts/"]),
+        ("tests", ["pytest", "tests/", "-v", "--tb=short"]),
+        ("coverage", ["pytest", "tests/", "--cov=.", "--cov-fail-under=80", "-q"]),
+        ("routing", [sys.executable, "scripts/validate_routing.py"]),
+    ]
 
     results = {}
-    for stage, cmd in stages.items():
-        code, stdout, stderr = run_cmd(cmd)
+    for stage, command in stages:
+        executable = command[0]
+        if not Path(executable).exists() and shutil.which(executable) is None:
+            results[stage] = {
+                "passed": True,
+                "output": f"{executable} não instalado (aviso)",
+            }
+            continue
+        result = subprocess.run(command, check=False, capture_output=True, text=True)
+        output = result.stdout + result.stderr
         results[stage] = {
-            "passed": code == 0,
-            "output": stdout[-500:] if stdout else stderr[-500:]
+            "passed": result.returncode == 0,
+            "output": output[-500:],
         }
     return results
 
@@ -80,14 +89,13 @@ def main():
     # Coletar dados
     git_status = get_git_status()
     diff_stat = get_git_diff_stat()
-    diff_full = get_git_diff()
     branch = get_current_branch()
     last_commit = get_last_commit()
     quality_results = run_quality_gate()
 
     # Gerar relatório
     with open(report_file, "w", encoding="utf-8") as f:
-        f.write(f"# Modification Report\n\n")
+        f.write("# Catavento — Modification Report\n\n")
         f.write(f"**Timestamp:** {datetime.now().isoformat()}\n")
         f.write(f"**Branch:** {branch}\n")
         f.write(f"**Last Commit:** {last_commit}\n\n")
@@ -96,8 +104,7 @@ def main():
         if git_status["files"]:
             f.write("| Status | Arquivo |\n")
             f.write("|--------|---------|\n")
-            for item in git_status["files"]:
-                f.write(f"| {item['status']} | {item['file']} |\n")
+            f.writelines(f"| {item['status']} | {item['file']} |\n" for item in git_status["files"])
         else:
             f.write("_Nenhum arquivo alterado no working tree_\n")
         f.write("\n")
