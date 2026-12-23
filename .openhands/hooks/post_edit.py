@@ -10,7 +10,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 VALIDATORS = {
     "py": ["ruff check", "mypy --strict"],
     "md": ["markdownlint"],
@@ -23,7 +22,7 @@ VALIDATORS = {
 
 def run_cmd(cmd: str, filepath: str) -> tuple[int, str, str]:
     full_cmd = f"{cmd} {filepath}"
-    result = subprocess.run(full_cmd, shell=True, capture_output=True, text=True, timeout=30)
+    result = subprocess.run(full_cmd, check=False, shell=True, capture_output=True, text=True, timeout=30)
     return result.returncode, result.stdout, result.stderr
 
 

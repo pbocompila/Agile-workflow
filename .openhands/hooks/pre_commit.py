@@ -12,13 +12,13 @@ from pathlib import Path
 
 
 def run_cmd(cmd: str) -> tuple[int, str, str]:
-    result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=120)
+    result = subprocess.run(cmd, check=False, shell=True, capture_output=True, text=True, timeout=120)
     return result.returncode, result.stdout, result.stderr
 
 
 def check_staged_changes() -> bool:
     """Verifica se há mudanças staged"""
-    code, stdout, _ = run_cmd("git diff --cached --name-only")
+    _code, stdout, _ = run_cmd("git diff --cached --name-only")
     return bool(stdout.strip())
 
 
@@ -73,11 +73,10 @@ def main():
         report_file = report_dir / f"qa_precommit_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
 
         with open(report_file, "w", encoding="utf-8") as f:
-            f.write(f"# QA Pre-Commit Report\n\n")
+            f.write("# QA Pre-Commit Report\n\n")
             f.write(f"**Timestamp:** {datetime.now().isoformat()}\n\n")
             f.write("## Falhas\n\n")
-            for stage in failed_stages:
-                f.write(f"### {stage}\n```\n{results[stage]['output']}\n```\n\n")
+            f.writelines(f"### {stage}\n```\n{results[stage]['output']}\n```\n\n" for stage in failed_stages)
 
         sys.exit(1)
 
