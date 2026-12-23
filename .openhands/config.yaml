@@ -1,5 +1,5 @@
-# OpenHands Configuration for AI Dev Framework
-# Harness Engineering — Agentes com validação determinística
+# OpenHands Configuration for Catavento
+# Harness Engineering — Agentes com validação determinística (incorpora conceitos BMAD-METHOD)
 
 sandbox:
   working_dir: "/workspace"
@@ -42,8 +42,10 @@ skills:
     - "deterministic-validator"  # Sempre ativa via hooks
   on_demand:
     - "spec-generator"
+    - "build-change"
     - "commit-architect"
     - "agile-orchestrator"
+    - "project-context"
 
 # Quality Gates (referência para hooks)
 quality_gates:
