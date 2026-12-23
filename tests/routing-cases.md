@@ -38,8 +38,8 @@
 
 ### TC-07: Apenas quer commit para mudanças feitas
 **Input**: "Fiz as alterações no código, gera os commits organizados"
-**Expected**: (no skill) — commit-architect virá na Fase 2
-**Reason**: Tarefa de commit, não de especificação
+**Expected**: commit-architect
+**Reason**: Código pronto com commit-architect disponível na Fase 2; tarefa de commit, não de especificação
 
 ### TC-08: Bug fix pontual
 **Input**: "Corrige o bug no login: senha não valida caracteres especiais"

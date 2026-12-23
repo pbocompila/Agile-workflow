@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """
-Validador Determinístico de Roteamento
+Validador Determinístico de Roteamento — Catavento
 Carrega AGENTS.md + skills/*.md e executa todos os casos em tests/routing-cases.md
 Zero tolerância para falsos positivos.
 """
 
 import re
 import sys
-from pathlib import Path
 from dataclasses import dataclass
-from typing import List, Optional
 from enum import Enum
+from pathlib import Path
 
 
 class ExpectedSkill(str, Enum):
@@ -59,7 +58,7 @@ def parse_skill_files(skills_dir: Path) -> dict:
     return skills
 
 
-def parse_routing_cases(path: Path) -> List[TestCase]:
+def parse_routing_cases(path: Path) -> list[TestCase]:
     """Parseia tests/routing-cases.md para extrair casos de teste"""
     content = path.read_text(encoding="utf-8")
     cases = []
@@ -115,7 +114,6 @@ def route_intent(user_input: str, skills: dict) -> ExpectedSkill:
         "vou adicionar",
         "vou implementar",
         "organiza meus commits",
-        "novo projeto.*commit",
     ]
     for pattern in ambiguous_patterns:
         if re.search(pattern, user_lower):
@@ -124,6 +122,15 @@ def route_intent(user_input: str, skills: dict) -> ExpectedSkill:
     # Detectar "spec já aprovada/pronta" → NO_SKILL
     if re.search(r"spec.*(aprovada|pronta|existe|ja feita|já feita)", user_lower):
         return ExpectedSkill.NO_SKILL
+
+    # Detectar pedido explícito de orquestração (workflow ponta a ponta)
+    has_orchestrator_intent = any(kw in user_lower for kw in [
+        "workflow completo", "processo completo", "ponta a ponta",
+        "checklist completo", "workflow agile", "workflow estruturado",
+        "siga o workflow", "seguir o workflow", "orquestrar"
+    ])
+    if has_orchestrator_intent and not any(kw in user_lower for kw in ["apenas spec", "so spec", "só spec"]):
+        return ExpectedSkill.AGILE_ORCHESTRATOR
 
     # Detectar "já fiz alterações / código pronto" para commit-architect
     # Mas apenas se NÃO houver palavras de planejamento
@@ -134,13 +141,30 @@ def route_intent(user_input: str, skills: dict) -> ExpectedSkill:
         "mudancas feitas", "mudanças feitas", "refatorei",
         "documentar as mudancas", "documentar as mudanças"
     ])
-    
+
     has_planning_intent = any(kw in user_lower for kw in [
         "ideia", "planejar", "spec", "prd", "nova funcionalidade",
-        "projeto novo", "workflow completo", "vou implementar",
+        "projeto novo", "novo projeto", "começar com", "começar do zero",
+        "workflow completo", "vou implementar",
         "adicionar", "criar", "novo modulo", "novo módulo",
         "autenticacao", "autenticação", "jwt"
     ])
+
+    has_finished_intent = any(kw in user_lower for kw in [
+        "ja fiz", "já fiz", "fiz ", "terminei", "acabei", "refatorei",
+        "codigo pronto", "código pronto", "alteracoes feitas",
+        "alterações feitas", "mudancas feitas", "mudanças feitas"
+    ])
+
+    has_creation_intent = any(kw in user_lower for kw in [
+        "adicionar", "criar", "novo projeto", "projeto novo",
+        "nova funcionalidade", "começar com", "começar do zero",
+        "ideia", "planejar"
+    ])
+
+    # Sequência natural: planejar/criar antes de commitar
+    if has_creation_intent and not has_finished_intent:
+        return ExpectedSkill.SPEC_GENERATOR
 
     # Se tem intenção de commit E não tem intenção de planejamento → commit-architect
     if has_commit_intent and not has_planning_intent:
@@ -156,8 +180,7 @@ def route_intent(user_input: str, skills: dict) -> ExpectedSkill:
                 "planejar", "planejamento", "app de delivery", "sistema de agendamento",
                 "pontos de fidelidade", "controle de estoque", "adicionar pagamentos",
                 "módulo de pagamentos", "modulo de pagamentos", "autenticação jwt",
-                "autenticacao jwt", "novo projeto", "começar do zero", "começar com",
-                "workflow completo para", "workflow agile para"
+                "autenticacao jwt", "novo projeto", "começar do zero", "começar com"
             ],
             "weak": [
                 "ideia", "ajuda", "me ajuda", "quer criar", "vou adicionar",
@@ -270,11 +293,7 @@ def run_validation():
 
         # Verificar se passou
         match = False
-        if tc.expected == ExpectedSkill.ASK_CLARIFICATION and result == ExpectedSkill.ASK_CLARIFICATION:
-            match = True
-        elif tc.expected == ExpectedSkill.NO_SKILL and result == ExpectedSkill.NO_SKILL:
-            match = True
-        elif tc.expected == result:
+        if tc.expected == ExpectedSkill.ASK_CLARIFICATION and result == ExpectedSkill.ASK_CLARIFICATION or tc.expected == ExpectedSkill.NO_SKILL and result == ExpectedSkill.NO_SKILL or tc.expected == result:
             match = True
 
         if match:
